@@ -85,10 +85,10 @@
 
       <div class="form-actions">
         <button type="submit" class="btn-submit" :disabled="submitting">
-          {{ submitting ? 'Guardando...' : 'Guardar libro' }}
+          {{ submitting ? 'Guardando...' : (isEditing ? 'Modificar' : 'Añadir') }}
         </button>
         <button type="button" class="btn-reset" @click="resetForm">
-          Limpiar
+          {{ isEditing ? 'Restaurar' : 'Limpiar' }}
         </button>
       </div>
     </form>
@@ -96,7 +96,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useMessagesStore } from '@/stores/messages'
 import { useBooksStore } from '@/stores/books'
 import axios from 'axios'
@@ -108,6 +109,8 @@ defineProps({
   }
 })
 
+const route = useRoute()
+const router = useRouter()
 const messagesStore = useMessagesStore()
 const booksStore = useBooksStore()
 
@@ -128,16 +131,43 @@ const form = ref({
 
 const submitting = ref(false)
 
+const isEditing = computed(() => !!route.params.id)
+
 // Cargar módulos al montar el componente
 onMounted(async () => {
   try {
     const response = await axios.get('http://localhost:3001/modules')
     modules.value = response.data
+    
+    // Si hay ID en la ruta, cargar el libro
+    if (route.params.id) {
+      await loadBook(route.params.id)
+    }
   } catch (error) {
-    console.error('Error al cargar módulos:', error)
-    messagesStore.addMessage('Error al cargar módulos', 'error')
+    console.error('Error al cargar datos:', error)
+    messagesStore.addMessage('Error al cargar datos iniciales', 'error')
   }
 })
+
+// Observar cambios en la ruta (por si se navega de editar a añadir)
+watch(() => route.params.id, async (newId) => {
+  if (newId) {
+    await loadBook(newId)
+  } else {
+    resetForm()
+  }
+})
+
+async function loadBook(id) {
+  try {
+    const book = await booksStore.fetchBook(id)
+    form.value = { ...book }
+  } catch (error) {
+    console.error('Error al cargar el libro:', error)
+    messagesStore.addMessage('Error al cargar el libro', 'error')
+    router.push('/')
+  }
+}
 
 async function handleSubmit() {
   if (!form.value.idModule) {
@@ -148,34 +178,48 @@ async function handleSubmit() {
   submitting.value = true
   
   try {
-    await booksStore.createBook({
-      ...form.value,
-      price: form.value.price.toString()
-    })
+    if (isEditing.value) {
+        await booksStore.updateBook({
+            ...form.value,
+            price: form.value.price.toString()
+        })
+        messagesStore.addMessage('Libro modificado correctamente', 'success')
+    } else {
+        await booksStore.createBook({
+            ...form.value,
+            price: form.value.price.toString()
+        })
+        messagesStore.addMessage('Libro añadido correctamente', 'success')
+    }
     
-    messagesStore.addMessage('Libro añadido correctamente', 'success')
-    resetForm()
+    router.push('/')
     
   } catch (error) {
-    console.error('Error al añadir libro:', error)
-    messagesStore.addMessage('Error al añadir el libro. Inténtalo de nuevo.', 'error')
+    console.error('Error al guardar libro:', error)
+    messagesStore.addMessage('Error al guardar el libro. Inténtalo de nuevo.', 'error')
   } finally {
     submitting.value = false
   }
 }
 
 function resetForm() {
-  form.value = {
-    id: null,
-    idModule: '',
-    publisher: '',
-    price: 0,
-    pages: 0,
-    status: 'good',
-    comments: '',
-    idUser: 1,
-    photo: '',
-    soldDate: ''
+  if (isEditing.value) {
+    // Si estamos editando, recargar el original
+    loadBook(route.params.id)
+  } else {
+    // Si estamos añadiendo, limpiar
+    form.value = {
+        id: null,
+        idModule: '',
+        publisher: '',
+        price: 0,
+        pages: 0,
+        status: 'good',
+        comments: '',
+        idUser: 1,
+        photo: '',
+        soldDate: ''
+    }
   }
 }
 </script>

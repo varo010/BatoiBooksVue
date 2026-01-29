@@ -15,7 +15,7 @@
       <p class="book-price"><strong>{{ book.price }} €</strong></p>
       
       <div class="book-actions">
-        <button class="btn-icon" title="Editar" @click="handleEdit">✏️</button>
+        <router-link :to="{ name: 'edit-book', params: { id: book.id }}" class="btn-icon" title="Editar">✏️</router-link>
         <button class="btn-icon" title="Borrar" @click="handleDelete">🗑️</button>
       </div>
     </div>
@@ -68,10 +68,7 @@ function formatDate(dateString) {
   return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '/')
 }
 
-function handleEdit() {
-  // Funcionalidad pendiente
-  messagesStore.addMessage('Funcionalidad de editar pendiente', 'info')
-}
+
 
 async function handleDelete() {
   const bookInfo = `ID: ${props.book.id} - ${getModuleName(props.book.idModule)}`
@@ -149,6 +146,11 @@ async function handleDelete() {
   font-size: 0.9rem;
   cursor: pointer;
   transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: inherit;
 }
 
 .btn-icon:hover {

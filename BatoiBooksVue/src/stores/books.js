@@ -72,6 +72,36 @@ export const useBooksStore = defineStore('books', () => {
         }
     }
 
+    async function fetchBook(id) {
+        // loading.value = true // Avoid triggering global loading state which unmounts parent view
+        error.value = null
+        try {
+            const response = await booksApi.getById(id)
+            return response.data
+        } catch (err) {
+            error.value = 'Error al cargar el libro'
+            console.error('Error fetching book:', err)
+            throw err
+        } finally {
+            // loading.value = false
+        }
+    }
+
+    async function updateBook(book) {
+        try {
+            const response = await booksApi.update(book.id, book)
+            // Actualizar en el estado local
+            const index = books.value.findIndex(b => b.id === book.id)
+            if (index !== -1) {
+                books.value[index] = response.data
+            }
+            return response.data
+        } catch (err) {
+            console.error('Error updating book:', err)
+            throw err
+        }
+    }
+
     function addToCart(book) {
         const existingItem = cart.value.find(item => item.book.id === book.id)
 
@@ -122,6 +152,8 @@ export const useBooksStore = defineStore('books', () => {
         addToCart,
         removeFromCart,
         clearCart,
-        updateQuantity
+        updateQuantity,
+        fetchBook,
+        updateBook
     }
 })

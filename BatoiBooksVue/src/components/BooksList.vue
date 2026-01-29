@@ -30,33 +30,32 @@
           <strong>Importe total:</strong> {{ formatPrice(totalPrice) }}€
         </p>
       </div>
+    </div>
 
-      <!-- Formulario de añadir libro en la misma página -->
-      <div class="add-book-section">
-        <h2>Añadir libro:</h2>
-        <BookForm :inline="true" />
-      </div>
+    <!-- Sección Añadir/Editar (FUERA del v-if/else de loading) -->
+    <div id="add-book" class="add-book-section">
+      <h2>{{ route.params.id ? 'Editar Libro' : 'Añadir Libro' }}</h2>
+      <BookForm :inline="true" />
+    </div>
 
-      <!-- Acerca de al final -->
-      <div class="about-section">
-        <p>
-          Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed ac eiusmod tempor incididunt ut 
-          labore et dolore magna aliqua.
-        </p>
-        
-        <p><strong>Álvaro Pérez</strong></p>
-      </div>
+    <!-- Sección Acerca de (FUERA del v-if/else de loading) -->
+    <div id="about" class="about-section">
+      <h2>Acerca de</h2>
+      <AppAbout />
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useBooksStore } from '@/stores/books'
 import BookItem from './BookItem.vue'
 import BookForm from './BookForm.vue'
+import AppAbout from './AppAbout.vue'
 
 const booksStore = useBooksStore()
+const route = useRoute()
 
 const books = computed(() => booksStore.books)
 const loading = computed(() => booksStore.loading)
@@ -66,7 +65,36 @@ const totalPrice = computed(() => booksStore.totalPrice)
 
 onMounted(() => {
   loadBooks()
+  handleScroll(route.path)
 })
+
+watch(() => route.path, (newPath) => {
+  handleScroll(newPath)
+})
+
+function handleScroll(path) {
+  let elementId = ''
+  if (path.includes('/new') || path.includes('/add')) {
+    elementId = 'add-book'
+  } else if (path.includes('/about')) {
+    elementId = 'about'
+  } else if (path.includes('/edit/')) {
+    elementId = 'add-book'
+  } else if (path === '/') {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
+
+  if (elementId) {
+    // Small delay to ensure rendering
+    setTimeout(() => {
+      const el = document.getElementById(elementId)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    }, 100)
+  }
+}
 
 function loadBooks() {
   booksStore.loadBooks()
@@ -190,32 +218,6 @@ function formatPrice(price) {
   font-weight: 600;
 }
 
-.add-book-section {
-  margin-top: 2rem;
-  padding: 1.5rem;
-  background-color: white;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-}
-
-.add-book-section h2 {
-  margin: 0 0 1rem 0;
-  font-size: 1.2rem;
-  font-weight: bold;
-  color: #333;
-}
-
-.about-section {
-  margin-top: 2rem;
-  padding: 1.5rem;
-}
-
-.about-section p {
-  margin: 0 0 1rem 0;
-  line-height: 1.6;
-  color: #333;
-}
-
 @media (max-width: 768px) {
   .page-header h1 {
     font-size: 2rem;
@@ -231,5 +233,19 @@ function formatPrice(price) {
   .books-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.add-book-section,
+.about-section {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid #eee;
+}
+
+.add-book-section h2,
+.about-section h2 {
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  color: #333;
 }
 </style>

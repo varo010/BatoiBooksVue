@@ -4,32 +4,16 @@
       <h1 class="logo">BatoiBooks</h1>
       
       <ul class="menu-links">
-        <li><a href="#" @click.prevent="scrollToTop">Ver Libros</a></li>
-        <li><a href="#add-book" @click.prevent="scrollToForm">Añadir Libro</a></li>
-        <li><a href="#about" @click.prevent="scrollToAbout">Acerca de</a></li>
+        <li><router-link to="/">Ver Libros</router-link></li>
+        <li><router-link to="/add">Añadir Libro</router-link></li>
+        <li><router-link to="/cart">Ver carrito</router-link></li>
+        <li><router-link to="/about">Acerca de</router-link></li>
       </ul>
     </div>
   </nav>
 </template>
 
 <script setup>
-function scrollToTop() {
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-function scrollToForm() {
-  const formSection = document.querySelector('.add-book-section')
-  if (formSection) {
-    formSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-}
-
-function scrollToAbout() {
-  const aboutSection = document.querySelector('.about-section')
-  if (aboutSection) {
-    aboutSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-}
 </script>
 
 <style scoped>
