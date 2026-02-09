@@ -14,13 +14,13 @@
             <div class="item-image">
               <img
                 :src="getBookImage(item.book)"
-                :alt="item.book.moduleCode"
+                :alt="booksStore.getModuleName(item.book.idModule)"
                 @error="handleImageError"
               />
             </div>
 
             <div class="item-details">
-              <h3>{{ item.book.moduleCode }}</h3>
+              <h3>{{ booksStore.getModuleName(item.book.idModule) }}</h3>
               <p class="item-publisher">{{ item.book.publisher }}</p>
               <p class="item-price-unit">{{ formatPrice(item.book.price) }}€ / unidad</p>
             </div>
@@ -49,7 +49,7 @@
 
             <button
               class="btn-remove"
-              @click="removeItem(item.book.id, item.book.moduleCode)"
+              @click="removeItem(item.book.id, booksStore.getModuleName(item.book.idModule))"
               title="Eliminar"
             >
               🗑️

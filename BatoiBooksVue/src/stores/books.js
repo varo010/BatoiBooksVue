@@ -1,11 +1,12 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import { booksApi } from '@/services/api'
+import { booksApi, modulesApi } from '@/services/api'
 
 export const useBooksStore = defineStore('books', () => {
     // Estado
     const books = ref([])
     const cart = ref([]) // [{book, quantity}]
+    const modules = ref([])
     const loading = ref(false)
     const error = ref(null)
 
@@ -30,6 +31,11 @@ export const useBooksStore = defineStore('books', () => {
         }, 0)
     })
 
+    function getModuleName(code) {
+        const module = modules.value.find(m => m.code === code)
+        return module ? `${module.code} - ${module.cliteral}` : `Módulo ${code}`
+    }
+
     // Actions
     async function loadBooks() {
         loading.value = true
@@ -42,6 +48,18 @@ export const useBooksStore = defineStore('books', () => {
             console.error('Error loading books:', err)
         } finally {
             loading.value = false
+        }
+    }
+
+    async function fetchModules() {
+        if (modules.value.length > 0) return // Cache: si ya tenemos módulos, no pedir de nuevo
+
+        try {
+            const response = await modulesApi.getAll()
+            modules.value = response.data
+        } catch (err) {
+            console.error('Error fetching modules:', err)
+            // No bloqueamos la app si fallan los módulos, pero podríamos notificar
         }
     }
 
@@ -138,6 +156,7 @@ export const useBooksStore = defineStore('books', () => {
         // State
         books,
         cart,
+        modules,
         loading,
         error,
         // Getters
@@ -145,8 +164,10 @@ export const useBooksStore = defineStore('books', () => {
         cartPrice,
         totalBooks,
         totalPrice,
+        getModuleName,
         // Actions
         loadBooks,
+        fetchModules,
         deleteBook,
         createBook,
         addToCart,

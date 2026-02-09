@@ -98,6 +98,7 @@ function handleScroll(path) {
 
 function loadBooks() {
   booksStore.loadBooks()
+  booksStore.fetchModules()
 }
 
 function formatPrice(price) {

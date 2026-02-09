@@ -37,13 +37,7 @@ const booksStore = useBooksStore()
 const messagesStore = useMessagesStore()
 
 function getModuleName(idModule) {
-  // Mapeo de algunos módulos (puedes expandir esto)
-  const modules = {
-    '0612': 'Hacking ético (1)',
-    '0376': 'Incidentes de ciberseguridad (6)',
-    '0380': 'Bastionado (8)'
-  }
-  return modules[idModule] || `Módulo ${idModule}`
+  return booksStore.getModuleName(idModule)
 }
 
 function getStatusLabel(status) {

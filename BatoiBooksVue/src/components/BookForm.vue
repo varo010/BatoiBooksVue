@@ -100,7 +100,6 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMessagesStore } from '@/stores/messages'
 import { useBooksStore } from '@/stores/books'
-import axios from 'axios'
 
 defineProps({
   inline: {
@@ -114,7 +113,7 @@ const router = useRouter()
 const messagesStore = useMessagesStore()
 const booksStore = useBooksStore()
 
-const modules = ref([])
+const modules = computed(() => booksStore.modules)
 
 const form = ref({
   id: null,
@@ -136,8 +135,7 @@ const isEditing = computed(() => !!route.params.id)
 // Cargar módulos al montar el componente
 onMounted(async () => {
   try {
-    const response = await axios.get('http://localhost:3001/modules')
-    modules.value = response.data
+    await booksStore.fetchModules()
     
     // Si hay ID en la ruta, cargar el libro
     if (route.params.id) {
