@@ -1,13 +1,13 @@
 <template>
   <div class="book-form" :class="{ 'inline-form': inline }">
-    <form @submit.prevent="handleSubmit">
+    <form @submit="onSubmit">
       <div class="form-row">
         <div class="form-group">
           <label for="id">Id:</label>
           <input
             type="number"
             id="id"
-            v-model.number="form.id"
+            v-bind="idAttrs"
             placeholder="Auto"
             disabled
           />
@@ -15,7 +15,12 @@
 
         <div class="form-group">
           <label for="idModule">Módulo: *</label>
-          <select id="idModule" v-model="form.idModule" required>
+          <select 
+            id="idModule" 
+            v-model="idModule"
+            v-bind="idModuleAttrs"
+            :class="{ 'is-invalid': errors.idModule }"
+          >
             <option value="">Selecciona módulo</option>
             <option 
               v-for="module in modules" 
@@ -25,6 +30,7 @@
               {{ module.code }} - {{ module.cliteral }}
             </option>
           </select>
+          <span class="error-message" v-if="errors.idModule">{{ errors.idModule }}</span>
         </div>
       </div>
 
@@ -34,9 +40,12 @@
           <input
             type="text"
             id="publisher"
-            v-model="form.publisher"
+            v-model="publisher"
+            v-bind="publisherAttrs"
             placeholder="Editorial"
+            :class="{ 'is-invalid': errors.publisher }"
           />
+          <span class="error-message" v-if="errors.publisher">{{ errors.publisher }}</span>
         </div>
 
         <div class="form-group">
@@ -44,11 +53,14 @@
           <input
             type="number"
             id="price"
-            v-model.number="form.price"
+            v-model.number="price"
+            v-bind="priceAttrs"
             step="0.01"
             min="0"
             placeholder="0.00"
+            :class="{ 'is-invalid': errors.price }"
           />
+          <span class="error-message" v-if="errors.price">{{ errors.price }}</span>
         </div>
 
         <div class="form-group">
@@ -56,38 +68,43 @@
           <input
             type="number"
             id="pages"
-            v-model.number="form.pages"
+            v-model.number="pages"
+            v-bind="pagesAttrs"
             min="1"
             placeholder="100"
+            :class="{ 'is-invalid': errors.pages }"
           />
+          <span class="error-message" v-if="errors.pages">{{ errors.pages }}</span>
         </div>
       </div>
 
       <div class="form-group">
         <label>Estado:</label>
         <div class="radio-group">
-          <label><input type="radio" v-model="form.status" value="new" /> Nuevo</label>
-          <label><input type="radio" v-model="form.status" value="good" /> Bueno</label>
-          <label><input type="radio" v-model="form.status" value="bad" /> Malo</label>
-          <label><input type="radio" v-model="form.status" value="digital" /> Digital</label>
+          <label><input type="radio" v-model="status" v-bind="statusAttrs" value="new" /> Nuevo</label>
+          <label><input type="radio" v-model="status" v-bind="statusAttrs" value="good" /> Bueno</label>
+          <label><input type="radio" v-model="status" v-bind="statusAttrs" value="bad" /> Malo</label>
+          <label><input type="radio" v-model="status" v-bind="statusAttrs" value="digital" /> Digital</label>
         </div>
+        <span class="error-message" v-if="errors.status">{{ errors.status }}</span>
       </div>
 
       <div class="form-group">
         <label for="comments">Comentarios:</label>
         <textarea
           id="comments"
-          v-model="form.comments"
+          v-model="comments"
+          v-bind="commentsAttrs"
           rows="3"
           placeholder="Comentarios sobre el libro..."
         ></textarea>
       </div>
 
       <div class="form-actions">
-        <button type="submit" class="btn-submit" :disabled="submitting">
-          {{ submitting ? 'Guardando...' : (isEditing ? 'Modificar' : 'Añadir') }}
+        <button type="submit" class="btn-submit" :disabled="isSubmitting">
+          {{ isSubmitting ? 'Guardando...' : (isEditing ? 'Modificar' : 'Añadir') }}
         </button>
-        <button type="button" class="btn-reset" @click="resetForm">
+        <button type="button" class="btn-reset" @click="handleReset">
           {{ isEditing ? 'Restaurar' : 'Limpiar' }}
         </button>
       </div>
@@ -96,8 +113,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useForm } from 'vee-validate'
+import { toTypedSchema } from '@vee-validate/yup'
+import * as yup from 'yup'
 import { useMessagesStore } from '@/stores/messages'
 import { useBooksStore } from '@/stores/books'
 
@@ -115,20 +135,73 @@ const booksStore = useBooksStore()
 
 const modules = computed(() => booksStore.modules)
 
-const form = ref({
-  id: null,
-  idModule: '',
-  publisher: '',
-  price: 0,
-  pages: 0,
-  status: 'good',
-  comments: '',
-  idUser: 1, // Usuario por defecto
-  photo: '',
-  soldDate: ''
+// Esquema de validación con Yup
+const validationSchema = toTypedSchema(
+  yup.object({
+    idModule: yup.string()
+      .required('El módulo es obligatorio')
+      .test('check-duplicate', 'Ya tienes un libro registrado para este módulo', function(value) {
+        if (!value) return true // Si está vacío, ya saltará el required
+        
+        const currentUserId = 1 // Usuario hardcoded según lógica original
+        
+        // Buscamos si existe un libro del mismo usuario con el mismo módulo
+        const duplicate = booksStore.books.find(book => 
+          book.idUser === currentUserId && 
+          book.idModule === value &&
+          // Si estamos editando, excluimos el libro actual por ID
+          (route.params.id ? book.id != route.params.id : true)
+        )
+        
+        return !duplicate
+      }),
+    publisher: yup.string().required('La editorial es obligatoria'),
+    price: yup.number()
+      .required('El precio es obligatorio')
+      .typeError('El precio debe ser un número')
+      .min(0, 'El precio debe ser mayor o igual a 0'),
+    pages: yup.number()
+      .required('El número de páginas es obligatorio')
+      .typeError('Las páginas deben ser un número')
+      .integer('El número de páginas debe ser un entero')
+      .min(0, 'El número de páginas debe ser mayor o igual a 0'),
+    status: yup.string().required('El estado es obligatorio'),
+    comments: yup.string().nullable(),
+    // Campos que no validamos pero necesitamos en el modelo
+    id: yup.number().nullable(),
+    idUser: yup.number().default(1),
+    photo: yup.string().nullable(),
+    soldDate: yup.string().nullable()
+  })
+)
+
+// Configuración del formulario con useForm
+const { handleSubmit, errors, defineField, handleReset, resetForm, isSubmitting } = useForm({
+  validationSchema,
+  initialValues: {
+    id: null,
+    idModule: '',
+    publisher: '',
+    price: 0,
+    pages: 0,
+    status: 'good',
+    comments: '',
+    idUser: 1,
+    photo: '',
+    soldDate: ''
+  }
 })
 
-const submitting = ref(false)
+// Definición de campos vinculados
+const [idAttrs] = defineField('id')
+const [idModule, idModuleAttrs] = defineField('idModule')
+const [publisher, publisherAttrs] = defineField('publisher')
+const [price, priceAttrs] = defineField('price')
+const [pages, pagesAttrs] = defineField('pages')
+const [status, statusAttrs] = defineField('status')
+const [comments, commentsAttrs] = defineField('comments')
+
+
 
 const isEditing = computed(() => !!route.params.id)
 
@@ -136,6 +209,11 @@ const isEditing = computed(() => !!route.params.id)
 onMounted(async () => {
   try {
     await booksStore.fetchModules()
+    
+    // Si no tenemos los libros cargados, cargarlos para validar duplicados
+    if (booksStore.books.length === 0) {
+      await booksStore.loadBooks()
+    }
     
     // Si hay ID en la ruta, cargar el libro
     if (route.params.id) {
@@ -152,14 +230,28 @@ watch(() => route.params.id, async (newId) => {
   if (newId) {
     await loadBook(newId)
   } else {
-    resetForm()
+    handleReset()
   }
 })
 
 async function loadBook(id) {
   try {
     const book = await booksStore.fetchBook(id)
-    form.value = { ...book }
+    // Actualizar los valores del formulario y los valores iniciales
+    resetForm({
+      values: {
+        id: book.id,
+        idModule: book.idModule,
+        publisher: book.publisher,
+        price: parseFloat(book.price),
+        pages: parseInt(book.pages),
+        status: book.status,
+        comments: book.comments || '',
+        idUser: book.idUser,
+        photo: book.photo,
+        soldDate: book.soldDate
+      }
+    })
   } catch (error) {
     console.error('Error al cargar el libro:', error)
     messagesStore.addMessage('Error al cargar el libro', 'error')
@@ -167,59 +259,30 @@ async function loadBook(id) {
   }
 }
 
-async function handleSubmit() {
-  if (!form.value.idModule) {
-    messagesStore.addMessage('Por favor selecciona un módulo', 'warning')
-    return
-  }
-
-  submitting.value = true
-  
+const onSubmit = handleSubmit(async (values) => {
   try {
     if (isEditing.value) {
-        await booksStore.updateBook({
-            ...form.value,
-            price: form.value.price.toString()
-        })
-        messagesStore.addMessage('Libro modificado correctamente', 'success')
+      await booksStore.updateBook({
+        ...values,
+        price: values.price.toString()
+      })
+      messagesStore.addMessage('Libro modificado correctamente', 'success')
     } else {
-        await booksStore.createBook({
-            ...form.value,
-            price: form.value.price.toString()
-        })
-        messagesStore.addMessage('Libro añadido correctamente', 'success')
+      await booksStore.createBook({
+        ...values,
+        price: values.price.toString()
+      })
+      messagesStore.addMessage('Libro añadido correctamente', 'success')
     }
     
     router.push('/')
-    
   } catch (error) {
     console.error('Error al guardar libro:', error)
     messagesStore.addMessage('Error al guardar el libro. Inténtalo de nuevo.', 'error')
-  } finally {
-    submitting.value = false
   }
-}
+})
 
-function resetForm() {
-  if (isEditing.value) {
-    // Si estamos editando, recargar el original
-    loadBook(route.params.id)
-  } else {
-    // Si estamos añadiendo, limpiar
-    form.value = {
-        id: null,
-        idModule: '',
-        publisher: '',
-        price: 0,
-        pages: 0,
-        status: 'good',
-        comments: '',
-        idUser: 1,
-        photo: '',
-        soldDate: ''
-    }
-  }
-}
+
 </script>
 
 <style scoped>
@@ -316,5 +379,15 @@ function resetForm() {
   .form-actions {
     flex-direction: column;
   }
+}
+
+.is-invalid {
+  border-color: #dc3545 !important;
+}
+
+.error-message {
+  color: #dc3545;
+  font-size: 0.8rem;
+  margin-top: 0.25rem;
 }
 </style>
